@@ -1,0 +1,193 @@
+================================================================================
+  GUIDE DÉBUTANT — MCTS PORTFOLIO OPTIMIZATION
+  Recherche arborescente stochastique pour la sélection d'actifs
+================================================================================
+
+Ce guide est écrit pour toi, même si tu n'as jamais fait de finance ou de
+programmation avancée. Lis-le dans l'ordre. À la fin, tu sauras exactement
+ce que fait ce projet et comment le faire tourner.
+
+
+────────────────────────────────────────────────────────────────────────────────
+PARTIE 1 — LE PROBLÈME EN LANGAGE SIMPLE
+────────────────────────────────────────────────────────────────────────────────
+
+Imagine que tu as 10 000 € à investir. Il y a 10 actions disponibles (Apple,
+Microsoft, Total, etc.). Tu peux mettre n'importe quelle fraction de ton argent
+dans chaque action.
+
+La question : quelle proportion mettre dans chaque action pour gagner le plus
+d'argent possible tout en prenant le moins de risque possible ?
+
+C'est le problème de construction de portefeuille. Il existe depuis 1952
+(Markowitz) mais ce projet l'attaque d'une façon plus moderne : avec un
+algorithme de recherche intelligent appelé MCTS.
+
+
+────────────────────────────────────────────────────────────────────────────────
+PARTIE 2 — LES MATHS EN SIMPLE (niveau lycée suffit)
+────────────────────────────────────────────────────────────────────────────────
+
+2.1  Le rendement et le risque
+-------------------------------
+- Rendement d'une action = combien elle a gagné (ou perdu) en %. Ex : +5% /an
+- Risque = à quel point ce rendement est imprévisible (on appelle ça l'écart-type)
+  Si une action fait +5% un an, -20% l'année d'après, +30% encore après →
+  elle est très risquée même si la moyenne est bonne.
+
+2.2  Le Ratio de Sharpe (notre boussole)
+-----------------------------------------
+Sharpe = (rendement moyen – taux sans risque) / risque
+
+Plus Sharpe est grand, mieux c'est. Un portefeuille avec Sharpe = 2.0
+est bien meilleur qu'un portefeuille avec Sharpe = 0.5.
+On cherche donc à MAXIMISER le ratio de Sharpe.
+
+2.3  Le Mouvement Brownien Géométrique (comment on simule le futur)
+---------------------------------------------------------------------
+Pour savoir si un portefeuille est bon, on simule comment les prix vont évoluer.
+On utilise le modèle le plus simple : le mouvement brownien géométrique.
+
+En pratique : Prix_demain = Prix_aujourd'hui × exp(mu × dt + sigma × sqrt(dt) × Z)
+où :
+  - mu = tendance moyenne (drift)
+  - sigma = volatilité (risque)
+  - Z = nombre aléatoire tiré d'une loi normale (simule l'imprévu)
+  - dt = pas de temps (ex : 1 jour = 1/252)
+
+Intuition : le prix monte en moyenne (mu), mais avec des chocs aléatoires (Z).
+
+2.4  MCTS — l'algorithme de recherche (le cœur du projet)
+-----------------------------------------------------------
+MCTS = Monte Carlo Tree Search. C'est l'algorithme qui a battu les champions
+d'échecs et de Go (AlphaGo en 2016). On l'adapte ici à la finance.
+
+Imagine un arbre :
+- La RACINE = "je n'ai encore rien décidé"
+- Chaque NŒUD = "j'ai décidé quel poids donner à telle action"
+- Chaque FEUILLE = un portefeuille complet
+
+L'algorithme fait 4 étapes en boucle :
+
+  ÉTAPE 1 — SÉLECTION
+  De la racine, descend dans l'arbre en choisissant le nœud le plus prometteur.
+  Pour choisir, on utilise la formule UCB1 :
+    Score(nœud) = moyenne(Sharpe_simulé) + C × sqrt(ln(N_parent) / N_nœud)
+  Le premier terme : exploit (va où c'est bon)
+  Le second terme : explore (va où on a peu été, au cas où c'est encore mieux)
+  C est un paramètre de compromis (exploration vs exploitation).
+
+  ÉTAPE 2 — EXPANSION
+  Si on atteint un nœud jamais exploré, on crée ses enfants (de nouveaux
+  portefeuilles possibles autour de lui).
+
+  ÉTAPE 3 — SIMULATION (rollout)
+  Depuis le nouveau nœud, on simule le portefeuille avec le mouvement brownien
+  géométrique pendant N jours. On calcule le Sharpe simulé.
+
+  ÉTAPE 4 — RÉTROPROPAGATION (backpropagation)
+  On remonte dans l'arbre et on met à jour les statistiques de tous les nœuds
+  traversés (leur moyenne de Sharpe augmente/diminue).
+
+On répète ça des centaines ou milliers de fois. À la fin, le meilleur nœud
+trouvé donne le meilleur portefeuille.
+
+
+────────────────────────────────────────────────────────────────────────────────
+PARTIE 3 — STRUCTURE DES FICHIERS
+────────────────────────────────────────────────────────────────────────────────
+
+01_mcts_portfolio_optimization/
+  ├── mcts_portfolio.py      ← Tout le code du projet (à lire et à lancer)
+  ├── requirements.txt       ← Les librairies Python à installer
+  └── GUIDE_DEBUTANT.txt     ← Ce fichier
+
+
+────────────────────────────────────────────────────────────────────────────────
+PARTIE 4 — INSTALLATION ET LANCEMENT
+────────────────────────────────────────────────────────────────────────────────
+
+ÉTAPE 1 — Assure-toi d'avoir Python installé (version 3.8+)
+  Ouvre un terminal et tape :  python --version
+
+ÉTAPE 2 — Installe les dépendances
+  Dans le dossier du projet, tape :
+    pip install -r requirements.txt
+
+ÉTAPE 3 — Lance le projet
+    python mcts_portfolio.py
+
+ÉTAPE 4 — Lis les résultats dans le terminal
+  Tu verras :
+  - L'évolution du Sharpe au fil des simulations MCTS
+  - La comparaison avec Markowitz (méthode classique)
+  - La comparaison avec une recherche aléatoire
+  - Un graphique (si matplotlib est installé)
+
+
+────────────────────────────────────────────────────────────────────────────────
+PARTIE 5 — COMMENT LIRE LE CODE (mcts_portfolio.py)
+────────────────────────────────────────────────────────────────────────────────
+
+Le code est divisé en sections clairement commentées. Voici l'ordre logique :
+
+1. class GeometricBrownianMotion
+   → Simule les prix futurs d'une action avec le modèle mathématique.
+   → Méthode simulate() : retourne une série de prix futurs.
+
+2. class Portfolio
+   → Représente un portefeuille (liste de poids pour chaque action).
+   → Méthode sharpe_ratio() : calcule le ratio de Sharpe sur données simulées.
+
+3. class MCTSNode
+   → Un nœud dans l'arbre MCTS.
+   → Attributs : visits (nb de fois visité), value (Sharpe moyen), children.
+   → Méthode ucb_score() : calcule le score UCB1.
+
+4. class MCTSOptimizer
+   → L'algorithme principal.
+   → Méthode run() : exécute les N simulations et retourne le meilleur portefeuille.
+
+5. class MarkowitzOptimizer
+   → La méthode classique (1952) pour comparaison.
+   → Résout un problème d'optimisation convexe.
+
+6. Section main (if __name__ == "__main__")
+   → Lance tout, affiche les résultats, trace le graphique.
+
+
+────────────────────────────────────────────────────────────────────────────────
+PARTIE 6 — CE QUE TU APPRENDRAS
+────────────────────────────────────────────────────────────────────────────────
+
+✓ Comment fonctionne l'algorithme MCTS (utilisé dans les IA de jeux)
+✓ Ce qu'est un portefeuille financier et comment l'optimiser
+✓ La simulation Monte Carlo (technique utilisée partout en finance et en IA)
+✓ Le ratio de Sharpe comme mesure universelle risque/rendement
+✓ La différence entre exploration et exploitation (fondamental en IA)
+✓ La programmation orientée objet en Python (classes, méthodes)
+
+
+────────────────────────────────────────────────────────────────────────────────
+PARTIE 7 — QUESTIONS FRÉQUENTES
+────────────────────────────────────────────────────────────────────────────────
+
+Q : Pourquoi ne pas juste utiliser Markowitz ?
+R : Markowitz suppose que les rendements suivent une loi normale et cherche
+    l'optimum exact d'un problème convexe. MCTS est plus flexible : il peut
+    intégrer n'importe quelle contrainte (pas de vente à découvert, lots
+    d'actions entiers, coûts de transaction) et trouver des solutions là où
+    Markowitz échoue.
+
+Q : Le MCTS trouvera-t-il toujours la solution parfaite ?
+R : Non. C'est une heuristique. Mais avec assez de simulations, il converge
+    vers une très bonne solution, souvent meilleure que la recherche aléatoire.
+
+Q : Le mouvement brownien est-il un vrai modèle financier ?
+R : C'est le modèle de base. En vrai, les marchés ont des "fat tails" (queues
+    épaisses), des sauts brusques, etc. Le GBM est une approximation qui suffit
+    pour comprendre et tester les algorithmes.
+
+================================================================================
+  Bonne chance ! Si tu bloque sur quelque chose, relis la Partie 2 lentement.
+================================================================================
